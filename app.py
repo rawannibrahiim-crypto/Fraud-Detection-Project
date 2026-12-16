@@ -23,7 +23,9 @@ st.set_page_config(
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_FILE = os.path.join(BASE_DIR, "best_fraud_detection_pipeline(1).joblib")
-DATA_FILE = os.path.join(BASE_DIR, "financial_txns.csv")
+FULL_DATA_FILE = os.path.join(BASE_DIR, "financial_txns.csv")
+SAMPLE_DATA_FILE = os.path.join(BASE_DIR, "financial_txns_sample.csv")
+DATA_FILE = FULL_DATA_FILE if os.path.exists(FULL_DATA_FILE) else SAMPLE_DATA_FILE
 HISTORY_FILE = os.path.join(BASE_DIR, "transaction_history.csv")
 
 # The model was trained with these 17 features.
@@ -243,14 +245,22 @@ def load_global_xai_sample(sample_size=500):
 
 try:
     model = load_model()
-    df = load_dashboard_dataset()
 except Exception as error:
     st.error(
-        f"Could not load the model or dataset: {error}\n\n"
-        "Check that the model and financial_txns.csv are in the same "
-        "folder as app.py, and that the filenames match exactly."
+        f"Could not load the model: {error}\n\n"
+        "Check that best_fraud_detection_pipeline(1).joblib is in the same "
+        "folder as app.py, and that the filename matches exactly."
     )
     st.stop()
+
+if os.path.exists(DATA_FILE):
+    try:
+        df = load_dashboard_dataset()
+    except Exception as error:
+        df = None
+        st.sidebar.warning(f"Could not load dataset CSV: {error}")
+else:
+    df = None
 
 
 # Check the expected pipeline structure early.
@@ -286,7 +296,7 @@ page = st.sidebar.radio(
 
 st.sidebar.divider()
 st.sidebar.caption("Model: best_fraud_detection_pipeline(1).joblib")
-st.sidebar.caption("Dataset: financial_txns.csv")
+st.sidebar.caption(f"Dataset: {os.path.basename(DATA_FILE)}")
 
 
 # =========================================================
@@ -297,6 +307,16 @@ if page == "Dashboard Overview":
 
     st.title("📊 Dashboard Overview")
     st.caption("Financial Fraud Detection - Dataset Analytics")
+
+    if df is None:
+        st.warning(
+            "`financial_txns.csv` (503 MB) is not included in the cloud repository "
+            "due to GitHub's 100 MB file size limit.\n\n"
+            "You can still use **Transaction Risk Checker** (with Local SHAP) "
+            "and **Transaction History & Alerts** right now, or run locally with "
+            "`financial_txns.csv` in the project folder to view full dataset analytics."
+        )
+        st.stop()
 
     total_transactions = len(df)
     fraud_count = int(df["isFraud"].sum())
@@ -713,6 +733,14 @@ elif page == "Global Explainable AI":
         "CSV dataset. It explains overall model behavior, not one transaction."
     )
 
+    if not os.path.exists(DATA_FILE):
+        st.warning(
+            "`financial_txns.csv` is not present in this deployment, so Global SHAP "
+            "sampling from the raw CSV is unavailable here. Use **Transaction Risk Checker** "
+            "for live predictions and Local SHAP explanations."
+        )
+        st.stop()
+
     sample_size = st.select_slider(
         "Number of transactions used for Global SHAP",
         options=[100, 250, 500],
@@ -888,6 +916,14 @@ elif page == "Chatbot":
         "It uses real dataset statistics calculated by Python."
     )
 
+    if df is None:
+        st.warning(
+            "`financial_txns.csv` is not present in this deployment, so live dataset "
+            "statistics for the chatbot are unavailable. Run locally with `financial_txns.csv` "
+            "in the project folder to use the Dataset Chatbot."
+        )
+        st.stop()
+
     def build_dataset_context(dataset):
         """Create a compact, factual summary from the loaded dataset."""
         total = len(dataset)
@@ -963,6 +999,20 @@ elif page == "Chatbot":
         with st.chat_message("user"):
             st.markdown(question)
 
+        # Special response for Eng. Mohamed Hemdan
+        if "mohamed hemdan" in question.lower() or "mohamed hamdan" in question.lower():
+            answer = (
+                "Yes! Of course! ❤️ Eng. Mohamed Hemdan is the best T.A "
+                "and AI Engineer. He is someone we all love and appreciate! "
+                "Much respect to him! ❤️"
+            )
+            with st.chat_message("assistant"):
+                st.markdown(answer)
+            st.session_state["dataset_chat_messages"].append(
+                {"role": "assistant", "content": answer}
+            )
+            st.stop()
+
         try:
             api_key = st.secrets["GEMINI_API_KEY"]
             from google import genai
@@ -1031,21 +1081,5 @@ Answer the latest user question using the dataset summary only.
                 "Check your internet connection, API key, Gemini API access, "
                 "and installed google-genai package."
             )
-
-# Special response for Eng. Mohamed Hemdan
-if question and ("mohamed hemdan" in question.lower() or "mohamed hamdan" in question.lower()):
-
-    answer = (
-        "Yes! Of course! ❤️ Eng. Mohamed Hemdan is the best T.A "
-        "and AI Engineer. He is someone we all love and appreciate! "
-        "Much respect to him! ❤️"
-    )
-
-    with st.chat_message("assistant"):
-        st.markdown(answer)
-
-    st.session_state["dataset_chat_messages"].append(
-        {"role": "assistant", "content": answer}
-    )
 
     st.stop()
