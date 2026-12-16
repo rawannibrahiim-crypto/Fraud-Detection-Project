@@ -1,0 +1,23 @@
+
+# Python virtual environments
+.venv/
+.venv311/
+venv/
+env/
+
+# Secrets and API keys
+.streamlit/secrets.toml
+.env
+
+# Python cache
+__pycache__/
+*.pyc
+
+# VS Code settings
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+financial_txns.csv
